@@ -296,3 +296,31 @@ func TestGetPresetID(t *testing.T) {
 		)
 	}
 }
+
+// TestCopying tests the copying of tone data
+func TestCopying(t *testing.T) {
+	t.Parallel()
+	testCustomAq10Tone := custom.NewAq10CustomTone().WithFSC(
+		40,
+	).WithBase(
+		custom.M1E,
+	)
+	newData := NewData().SetAq1Preset(
+		aqdata.Aq1DVD,
+	).SetAq2Preset(
+		aqdata.Aq2AqDefo1,
+	).SetAq10Preset(
+		aqdata.Aq10Custom,
+	).SetAq10CustomTone(
+		testCustomAq10Tone,
+	)
+	copiedData := newData.Copy()
+	isDataSame := newData.Equals(
+		copiedData,
+	)
+	if !isDataSame {
+		t.Fatal(
+			"the data copied is not the same as the original one",
+		)
+	}
+}

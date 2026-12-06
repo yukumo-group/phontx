@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/yukumo-group/phontx/internal/bts"
 	"github.com/yukumo-group/phontx/pkg/aqdata"
@@ -24,6 +25,45 @@ type Data struct {
 	Aq10Preset *aqdata.Aq10Preset
 	// Defines the tone by custom for aquestalk10
 	Aq10CustomTone *custom.Aq10CustomTone
+}
+
+// Copy copies data in Data
+func (data *Data) Copy() *Data {
+	result := NewData()
+	if data.Aq1Preset != nil {
+		result.SetAq1Preset(
+			aqdata.CopyPresetLike(
+				*data.Aq1Preset,
+			),
+		)
+	}
+	if data.Aq2Preset != nil {
+		result.SetAq2Preset(
+			aqdata.CopyPresetLike(
+				*data.Aq2Preset,
+			),
+		)
+	}
+	if data.PhontFileData != nil {
+		result.SetPhontFileData(
+			slices.Clone(
+				data.PhontFileData,
+			),
+		)
+	}
+	if data.Aq10Preset != nil {
+		result.SetAq10Preset(
+			aqdata.CopyPresetLike(
+				*data.Aq10Preset,
+			),
+		)
+	}
+	if data.Aq10CustomTone != nil {
+		result.SetAq10CustomTone(
+			data.Aq10CustomTone.Copy(),
+		)
+	}
+	return result
 }
 
 // NewDataFromBinary reads new data from binary

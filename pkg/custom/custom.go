@@ -30,6 +30,24 @@ func NewAq10CustomTone() *Aq10CustomTone {
 	}
 }
 
+// Copy copies custom tone data
+func (cfg *Aq10CustomTone) Copy() *Aq10CustomTone {
+	result := &Aq10CustomTone{
+		Base: cfg.Base,
+		LMD:  cfg.LMD,
+		FSC:  cfg.FSC,
+	}
+	if cfg.Pitch != nil {
+		copiedPitch := *cfg.Pitch
+		result.Pitch = &copiedPitch
+	}
+	if cfg.Accent != nil {
+		copiedAccent := *cfg.Accent
+		result.Accent = &copiedAccent
+	}
+	return result
+}
+
 // WithBase sets base for config
 func (cfg *Aq10CustomTone) WithBase(
 	data Aq10Base,

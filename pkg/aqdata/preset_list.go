@@ -27,11 +27,27 @@ func (p Preset) GetIndex() (uint32, bool) {
 	return p.Index, true
 }
 
+// GetDirectIndex gets the index directly
+func (p Preset) GetDirectIndex() uint32 {
+	return p.Index
+}
+
 // PresetLike defines type constraint for preset
 type PresetLike interface {
 	~struct{ Preset }
 	ToString() string
 	GetIndex() (uint32, bool)
+	GetDirectIndex() uint32
+}
+
+// CopyPresetLike copies preset like data
+func CopyPresetLike[T PresetLike](
+	target T,
+) T {
+	return T{
+		Index: target.GetDirectIndex(),
+		Name:  target.ToString(),
+	}
 }
 
 // IsPresetsEqual checks if two presets are the same

@@ -42,3 +42,26 @@ func TestAq10CustomToneSetting(t *testing.T) {
 		)
 	}
 }
+
+// TestCopying tests the copying for data of the custom tone
+func TestCopying(t *testing.T) {
+	t.Parallel()
+	newTone := NewAq10CustomTone().WithBase(
+		F1E,
+	).WithFSC(
+		150,
+	).WithLMD(
+		150,
+	).WithPitch(
+		100,
+	)
+	copiedTone := newTone.Copy()
+	isCopiedEqual := copiedTone.Equals(
+		newTone,
+	)
+	if !isCopiedEqual {
+		t.Fatal(
+			"the copied tone is not equal to the original tone",
+		)
+	}
+}
