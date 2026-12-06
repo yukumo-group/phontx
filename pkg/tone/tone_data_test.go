@@ -323,4 +323,80 @@ func TestCopying(t *testing.T) {
 			"the data copied is not the same as the original one",
 		)
 	}
+	// Change data for aquestalk 10
+	newData.Aq10Preset = &aqdata.Aq10F1
+	if newData.Aq10Preset == nil {
+		t.Fatal(
+			"the aquestalk 10 preset should not be nil",
+		)
+	}
+	if copiedData.Aq10Preset == nil {
+		t.Fatal(
+			"the aquestalk 10 preset should not be nil",
+		)
+	}
+	if *copiedData.Aq10Preset == *newData.Aq10Preset {
+		t.Fatal(
+			"expected the copied data not to change the preset as it copies. ",
+		)
+	}
+	// Change data for aquestalk 2
+	newData.Aq2Preset = &aqdata.Aq2AqF3a
+	if newData.Aq2Preset == nil {
+		t.Fatal(
+			"the aquestalk 2 preset should not be nil",
+		)
+	}
+	if copiedData.Aq2Preset == nil {
+		t.Fatal(
+			"the aquestalk 2 preset should not be nil",
+		)
+	}
+	if *copiedData.Aq2Preset == *newData.Aq2Preset {
+		t.Fatal(
+			"expected the copied data not to change the preset as it copies. ",
+		)
+	}
+	// Change data for aquestalk 1
+	newData.Aq1Preset = &aqdata.Aq1F1
+	if newData.Aq1Preset == nil {
+		t.Fatal(
+			"the aquestalk 1 preset should not be nil",
+		)
+	}
+	if copiedData.Aq1Preset == nil {
+		t.Fatal(
+			"the aquestalk 1 preset should not be nil",
+		)
+	}
+	if *copiedData.Aq1Preset == *newData.Aq1Preset {
+		t.Fatal(
+			"expected the copied data not to change the preset as it copies. ",
+		)
+	}
+	// Change data for the custom tone for aquestalk 10
+	newData.Aq10CustomTone = custom.NewAq10CustomTone().WithAccent(
+		114,
+	).WithFSC(
+		51,
+	).WithLMD(
+		4,
+	).WithPitch(
+		191,
+	)
+	if newData.Aq10CustomTone == nil {
+		t.Fatal(
+			"the aquestalk 10 custom tone should not be nil",
+		)
+	}
+	if copiedData.Aq10CustomTone == nil {
+		t.Fatal(
+			"the aquestalk 10 custom preset should not be nil",
+		)
+	}
+	if copiedData.Aq10CustomTone.Equals(newData.Aq10CustomTone) {
+		t.Fatal(
+			"expected the copied data not to change the preset as it copies. ",
+		)
+	}
 }
