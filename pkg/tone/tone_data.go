@@ -28,39 +28,39 @@ type Data struct {
 }
 
 // Copy copies data in Data
-func (data *Data) Copy() *Data {
+func (tone *Data) Copy() *Data {
 	result := NewData()
-	if data.Aq1Preset != nil {
+	if tone.Aq1Preset != nil {
 		result.SetAq1Preset(
 			aqdata.CopyPresetLike(
-				*data.Aq1Preset,
+				*tone.Aq1Preset,
 			),
 		)
 	}
-	if data.Aq2Preset != nil {
+	if tone.Aq2Preset != nil {
 		result.SetAq2Preset(
 			aqdata.CopyPresetLike(
-				*data.Aq2Preset,
+				*tone.Aq2Preset,
 			),
 		)
 	}
-	if data.PhontFileData != nil {
+	if tone.PhontFileData != nil {
 		result.SetPhontFileData(
 			slices.Clone(
-				data.PhontFileData,
+				tone.PhontFileData,
 			),
 		)
 	}
-	if data.Aq10Preset != nil {
+	if tone.Aq10Preset != nil {
 		result.SetAq10Preset(
 			aqdata.CopyPresetLike(
-				*data.Aq10Preset,
+				*tone.Aq10Preset,
 			),
 		)
 	}
-	if data.Aq10CustomTone != nil {
+	if tone.Aq10CustomTone != nil {
 		result.SetAq10CustomTone(
-			data.Aq10CustomTone.Copy(),
+			tone.Aq10CustomTone.Copy(),
 		)
 	}
 	return result
