@@ -96,9 +96,23 @@ func (cfg *Aq10CustomTone) WithFSC(
 func (cfg *Aq10CustomTone) Equals(
 	another *Aq10CustomTone,
 ) bool {
+	var conditionAccentSame bool = true
+	var conditionPitchSame bool = true
+	if (cfg.Accent == nil && another.Accent != nil) || (cfg.Accent != nil && another.Accent == nil) {
+		conditionAccentSame = false
+	}
+	if (cfg.Pitch == nil && another.Pitch != nil) || (cfg.Pitch != nil && another.Pitch == nil) {
+		conditionAccentSame = false
+	}
+	if cfg.Pitch == nil && another.Pitch == nil {
+		conditionPitchSame = true
+	}
+	if cfg.Accent == nil && another.Accent == nil {
+		conditionAccentSame = true
+	}
 	return cfg.Base == another.Base &&
-		cfg.Accent == another.Accent &&
-		cfg.Pitch == another.Pitch &&
+		conditionAccentSame &&
+		conditionPitchSame &&
 		cfg.LMD == another.LMD &&
 		cfg.FSC == another.FSC
 }

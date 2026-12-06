@@ -60,6 +60,8 @@ func TestCopying(t *testing.T) {
 		newTone,
 	)
 	if !isCopiedEqual {
+		t.Error(*newTone)
+		t.Error(*copiedTone)
 		t.Fatal(
 			"the copied tone is not equal to the original tone",
 		)
