@@ -110,6 +110,12 @@ func (cfg *Aq10CustomTone) Equals(
 	if cfg.Accent == nil && another.Accent == nil {
 		conditionAccentSame = true
 	}
+	if cfg.Pitch != nil && another.Pitch != nil {
+		conditionPitchSame = *cfg.Pitch == *another.Pitch
+	}
+	if cfg.Accent != nil && another.Accent != nil {
+		conditionAccentSame = *cfg.Accent == *another.Accent
+	}
 	return cfg.Base == another.Base &&
 		conditionAccentSame &&
 		conditionPitchSame &&

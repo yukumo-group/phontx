@@ -19,6 +19,7 @@
 - **YAML conversion** — `toPhontx` turns a compact YAML description into a `.phontx` file.
 - **Inspectable** — `readPhontx` dumps a tone and `showEngineInfo` reports which engines it supports.
 - **Synthesis** — `synthAudio` writes a WAV file using the [Yukw](https://github.com/yukumo-group/Yukw) WebAssembly module, so the same binary works on Windows, Linux, and macOS.
+- **In-memory synthesis** — `Generator.GenerateBinaryData` returns WAV bytes directly, for callers that do not want to write files.
 - **Library first** — the CLI is a thin layer over the exported `pkg/tone`, `pkg/aqdata`, `pkg/custom`, and `pkg/synth` packages.
 - **Portable format** — `.phontx` files are [MessagePack](https://msgpack.org/) maps generated with [`tinylib/msgp`](https://github.com/tinylib/msgp), so they are easy to read from other languages.
 
@@ -376,8 +377,8 @@ func main() {
 	fmt.Printf("Aq1=%t Aq2=%t Aq10=%t\n", allowed.Aq1, allowed.Aq2, allowed.Aq10)
 
 	// 4. Synthesize a WAV file with the WASM engine.
-	generatorRuntime := synth.NewGeneratorRuntime("./aq_wasm.wasm")
-	if err := generatorRuntime.InitializeRuntime(ctx); err != nil {
+	generatorRuntime := synth.NewGeneratorRuntime()
+	if err := generatorRuntime.InitializeRuntime(ctx, "./aq_wasm.wasm"); err != nil {
 		log.Fatal(err)
 	}
 	defer generatorRuntime.CloseRuntime(ctx)
@@ -409,21 +410,33 @@ Aq1=true Aq2=true Aq10=true
 wrote out/hello.wav
 ```
 
+To keep the WAV in memory instead of writing a file, call `GenerateBinaryData`; it runs the same pipeline and returns the bytes:
+
+```go
+wav, err := generator.GenerateBinaryData(ctx, aqdata.AqVer10, param, loaded)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println("wav bytes:", len(wav))
+```
+
 ### API overview
 
 | Package | What it provides |
 | --- | --- |
-| `pkg/tone` | `Data` (the `.phontx` model), `NewData`, `NewDataFromFile`, `NewDataFromBinary`, setters, `SaveFile`, `SaveFileWithFullPath`, `Equals`, `GetAllowedEngines`, `IsVersionAllowed`, `GetPresetID`, plus YAML helpers (`RawTone`, `RawPreset`, `NewRawToneFromYAML`, `NewRawToneFromBinary`, `FromRawToneToPhontx`, `RawYAMLFileToPhontx`, `RawYAMLBinaryToPhontx`) |
+| `pkg/tone` | `Data` (the `.phontx` model), `NewData`, `NewDataFromFile`, `NewDataFromBinary`, setters, `Copy`, `SaveFile`, `SaveFileWithFullPath`, `Equals`, `GetAllowedEngines`, `IsVersionAllowed`, `GetPresetID`, plus YAML helpers (`RawTone`, `RawPreset`, `NewRawToneFromYAML`, `NewRawToneFromBinary`, `FromRawToneToPhontx`, `RawYAMLFileToPhontx`, `RawYAMLBinaryToPhontx`) |
 | `pkg/aqdata` | `AquesVersion` (`AqVer1`, `AqVer2`, `AqVer10`), the generic `PresetList`, and every preset constant (`Aq1F1`, `Aq2AqDefo1`, `Aq10Custom`, ...) |
-| `pkg/custom` | `Aq10CustomTone` with `WithBase`, `WithPitch`, `WithAccent`, `WithLMD`, `WithFSC`, plus the `Aq10Base` values `F1E`, `F2E`, `M1E` |
-| `pkg/synth` | `GeneratorRuntime` (compiles the wasm once), `Generator` (one module instance, with `Generate` and `FreeWavData`), `Param`, `NewSynthParam`, `PackData` |
+| `pkg/custom` | `Aq10CustomTone` with `NewAq10CustomTone`, `WithBase`, `WithPitch`, `WithAccent`, `WithLMD`, `WithFSC`, `Copy`, `Equals`, `PackData`, plus the `Aq10Base` values `F1E`, `F2E`, `M1E` |
+| `pkg/synth` | `GeneratorRuntime` (creates the wazero runtime; `InitializeRuntime`, `InitializeRuntimeFromBinary`, `CloseRuntime`), `Generator` (one module instance, with `Generate`, `GenerateBinaryData`, `FreeWavData`), `Param`, `NewSynthParam`, `PackData` |
 
 A few behaviours worth knowing:
 
-- `SaveFile(dir, name)` always appends `.phontx` and returns the final path. `SaveFileWithFullPath` writes exactly the path it is given.
-- `SetAq10CustomTone` also sets `Aq10Preset` to `custom`, so the engine knows to use the custom parameters.
+- `SaveFile(dir, name)` always appends `.phontx` and returns the final path; a name that already ends in `.phontx` becomes `.phontx.phontx`. `SaveFileWithFullPath` writes exactly the path it is given.
+- `Copy` returns a deep copy: presets, `PhontFileData`, and `Aq10CustomTone` (including its `Pitch`/`Accent` pointers) are cloned.
+- `SetAq10CustomTone` also sets `Aq10Preset` to `custom`, so the engine knows to use the custom parameters. This happens even when the custom tone argument is `nil`.
 - `SetPhontDataFromFile` accepts only files whose extension is `.phont`; the bytes are embedded in the `.phontx` as-is.
 - `NewSynthParam` clamps speed to 50–300 and volume to 0–300.
+- `Generator.GenerateBinaryData` performs the same synthesis as `Generate` but returns the WAV bytes; `Generate` writes them to `Param.FilePath`.
 - A `Generator` owns a single wasm module instance and its linear memory. `Generate` is guarded by an internal lock, so one `Generator` can be shared by goroutines but syntheses run one at a time; create separate generators for parallel synthesis. Close each generator when done; `GeneratorRuntime` can stay alive and hand out many generators.
 - `RawYAMLFileToPhontx` and `RawYAMLBinaryToPhontx` return a `*tone.Data`; `preset_name` wins over `preset_idx` when both are set.
 
@@ -565,7 +578,7 @@ The parameters above only apply while the AquesTalk10 preset is `custom`. Choosi
    - packs the engine parameters and writes them after the phont bytes,
    - writes the UTF-8 phonetic text,
    - calls `aq_synthesize`, and if the returned error code is non-zero, calls `aq_error_message` to turn it into an error,
-   - reads the WAV bytes back out of linear memory, releases the module-owned buffer with `aq_free`, and writes the output file.
+   - reads the WAV bytes back out of linear memory, releases the module-owned buffer with `aq_free`, and (in `Generate`) writes the output file. `GenerateBinaryData` returns the bytes instead.
 4. Buffers are kept 4-byte aligned (`internal/bts.NextOffset`) so the wasm side sees naturally aligned fields.
 
 The parameter block produced by `synth.PackData` is a sequence of little-endian `uint32` values:
@@ -615,10 +628,10 @@ phontx/
 
 | Package | Responsibility |
 | --- | --- |
-| `pkg/tone` | `Data` model, load/save, engine support checks, YAML input conversion |
+| `pkg/tone` | `Data` model, load/save/copy, engine support checks, YAML input conversion |
 | `pkg/aqdata` | `AquesVersion`, preset definitions, generic `PresetList` |
 | `pkg/custom` | `Aq10CustomTone` and `Aq10Base` |
-| `pkg/synth` | `GeneratorRuntime`, `Generator`, `Param`, `PackData`, `FreeWavData` |
+| `pkg/synth` | `GeneratorRuntime`, `Generator` (`Generate`, `GenerateBinaryData`, `FreeWavData`), `Param`, `PackData` |
 | `internal/ui` | prompts, preset/custom-tone wizards, `ToneToString`, `ShowEngineInfo` |
 | `internal/bts` | byte comparison, null-terminated string reading, offset alignment |
 | `internal/python` | `ExecutePython`, used by tests to generate expected byte fixtures |
@@ -641,13 +654,12 @@ golint -set_exit_status ./...     # what CI runs
 ## Known caveats
 
 - **`aq_wasm.wasm` is required for every command**, not only for `synthAudio`, because `cmd/main.go` initializes the wazero runtime before Cobra runs. Start `phontx` from the directory that contains the module.
-- **Do not rely on the `-s`/`-v` defaults.** They default to `-1`, which becomes `4294967295` when converted to `uint32` and is then clamped to `300`. Pass `-s 100 -v 100` unless you actually want maximum speed and volume.
+- **Initialize the runtime before using generators.** `NewGenerator` and `InitializeRuntimeFromBinary` use the wazero runtime created by `InitializeRuntime`; on a fresh `GeneratorRuntime` they panic because that runtime is nil. Initialize successfully before creating generators, and close resources only after a successful initialization.
 - **Interactive input is whitespace-delimited.** Prompts use `fmt.Scan`, so paths containing spaces cannot be entered, and yes/no prompts require an explicit `y` or `n` (pressing Enter does not accept the shown default).
 - **No kanji conversion.** The text given to `-t` is passed to the engine as-is; supply AquesTalk phonetic text (kana and voice symbols). AqKanji2Koe is not bundled.
 - **`.phont` import is strict.** `SetPhontDataFromFile` rejects any extension other than `.phont` (the comparison is case-sensitive).
 - **AquesTalk10 custom parameters need the `custom` preset.** Pitch, accent, LMD, and FSC are ignored for the built-in AquesTalk10 presets.
 - **The `.phontx` format is not versioned.** msgp skips unknown keys, but structural changes to `tone.Data` are format changes.
-- **YAML conversion limitations.** `toPhontx` currently always sets the AquesTalk10 preset to `custom`, overwriting an `aq10_preset` entry; the custom-tone YAML key is `aq1_custom_tone`; and `source_phont_file_path` is parsed but not applied. Verify converted files with `readPhontx`.
 - **`toPhontx -d` is required.** The help text shows a default of `./`, but the CLI marks the flag as required; pass `-d` explicitly.
 
 ## Related projects

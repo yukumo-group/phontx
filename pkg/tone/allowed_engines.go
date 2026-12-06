@@ -98,7 +98,7 @@ func (tone *Data) GetPresetID(
 		return presetIndex, nil
 	case aqdata.AqVer10:
 		if tone.Aq10Preset == nil {
-			if tone.Aq10Preset == nil && tone.Aq10CustomTone != nil {
+			if tone.Aq10CustomTone != nil {
 				presetIndex, exists := aqdata.Aq10Custom.GetIndex()
 				if !exists {
 					return 0, fmt.Errorf(

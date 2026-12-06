@@ -125,9 +125,11 @@ func (raw *RawTone) FromRawToneToPhontx() (*Data, error) {
 			)
 		}
 	}
-	data.SetAq10CustomTone(
-		raw.Aq10CustomTone,
-	)
+	if raw.Aq10CustomTone != nil {
+		data.SetAq10CustomTone(
+			raw.Aq10CustomTone,
+		)
+	}
 	return data, nil
 }
 

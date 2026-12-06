@@ -19,6 +19,7 @@
 - **YAML 转换** — `toPhontx` 可将简洁的 YAML 描述转换为 `.phontx` 文件。
 - **可查看** — `readPhontx` 输出音色内容，`showEngineInfo` 报告其支持哪些引擎。
 - **语音合成** — `synthAudio` 使用 [Yukw](https://github.com/yukumo-group/Yukw) WebAssembly 模块写出 WAV 文件，同一二进制可运行于 Windows、Linux 和 macOS。
+- **内存合成** — `Generator.GenerateBinaryData` 直接返回 WAV 字节，适合不想写入文件的调用方。
 - **库优先** — CLI 只是 `pkg/tone`、`pkg/aqdata`、`pkg/custom` 和 `pkg/synth` 等导出包之上的薄封装。
 - **可移植格式** — `.phontx` 是由 [`tinylib/msgp`](https://github.com/tinylib/msgp) 生成的 [MessagePack](https://msgpack.org/) 映射，便于其他语言读取。
 
@@ -376,8 +377,8 @@ func main() {
 	fmt.Printf("Aq1=%t Aq2=%t Aq10=%t\n", allowed.Aq1, allowed.Aq2, allowed.Aq10)
 
 	// 4. Synthesize a WAV file with the WASM engine.
-	generatorRuntime := synth.NewGeneratorRuntime("./aq_wasm.wasm")
-	if err := generatorRuntime.InitializeRuntime(ctx); err != nil {
+	generatorRuntime := synth.NewGeneratorRuntime()
+	if err := generatorRuntime.InitializeRuntime(ctx, "./aq_wasm.wasm"); err != nil {
 		log.Fatal(err)
 	}
 	defer generatorRuntime.CloseRuntime(ctx)
@@ -409,21 +410,33 @@ Aq1=true Aq2=true Aq10=true
 wrote out/hello.wav
 ```
 
+如果不想写入文件，可改用 `GenerateBinaryData`；它执行相同的合成流程并直接返回字节：
+
+```go
+wav, err := generator.GenerateBinaryData(ctx, aqdata.AqVer10, param, loaded)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println("wav bytes:", len(wav))
+```
+
 ### API 概览
 
 | 包 | 提供的内容 |
 | --- | --- |
-| `pkg/tone` | `Data`（`.phontx` 模型）、`NewData`、`NewDataFromFile`、`NewDataFromBinary`、各设置方法、`SaveFile`、`SaveFileWithFullPath`、`Equals`、`GetAllowedEngines`、`IsVersionAllowed`、`GetPresetID`，以及 YAML 辅助函数（`RawTone`、`RawPreset`、`NewRawToneFromYAML`、`NewRawToneFromBinary`、`FromRawToneToPhontx`、`RawYAMLFileToPhontx`、`RawYAMLBinaryToPhontx`） |
+| `pkg/tone` | `Data`（`.phontx` 模型）、`NewData`、`NewDataFromFile`、`NewDataFromBinary`、各设置方法、`Copy`、`SaveFile`、`SaveFileWithFullPath`、`Equals`、`GetAllowedEngines`、`IsVersionAllowed`、`GetPresetID`，以及 YAML 辅助函数（`RawTone`、`RawPreset`、`NewRawToneFromYAML`、`NewRawToneFromBinary`、`FromRawToneToPhontx`、`RawYAMLFileToPhontx`、`RawYAMLBinaryToPhontx`） |
 | `pkg/aqdata` | `AquesVersion`（`AqVer1`、`AqVer2`、`AqVer10`）、泛型 `PresetList`，以及所有预设常量（`Aq1F1`、`Aq2AqDefo1`、`Aq10Custom` 等） |
-| `pkg/custom` | `Aq10CustomTone` 及其 `WithBase`、`WithPitch`、`WithAccent`、`WithLMD`、`WithFSC`，以及 `Aq10Base` 值 `F1E`、`F2E`、`M1E` |
-| `pkg/synth` | `GeneratorRuntime`（只编译一次 wasm）、`Generator`（单个模块实例，含 `Generate` 和 `FreeWavData`）、`Param`、`NewSynthParam`、`PackData` |
+| `pkg/custom` | `Aq10CustomTone` 及其 `NewAq10CustomTone`、`WithBase`、`WithPitch`、`WithAccent`、`WithLMD`、`WithFSC`、`Copy`、`Equals`、`PackData`，以及 `Aq10Base` 值 `F1E`、`F2E`、`M1E` |
+| `pkg/synth` | `GeneratorRuntime`（创建 wazero 运行时；`InitializeRuntime`、`InitializeRuntimeFromBinary`、`CloseRuntime`）、`Generator`（单个模块实例，含 `Generate`、`GenerateBinaryData`、`FreeWavData`）、`Param`、`NewSynthParam`、`PackData` |
 
 一些值得了解的行为：
 
-- `SaveFile(dir, name)` 总会追加 `.phontx` 并返回最终路径；`SaveFileWithFullPath` 则严格按给定路径写入。
-- `SetAq10CustomTone` 还会将 `Aq10Preset` 设为 `custom`，以便引擎使用自定义参数。
+- `SaveFile(dir, name)` 总会追加 `.phontx` 并返回最终路径；若名称本身已以 `.phontx` 结尾，会得到 `.phontx.phontx`。`SaveFileWithFullPath` 则严格按给定路径写入。
+- `Copy` 返回深拷贝：预设、`PhontFileData` 以及 `Aq10CustomTone`（含 `Pitch`/`Accent` 指针）都会被复制。
+- `SetAq10CustomTone` 还会将 `Aq10Preset` 设为 `custom`，以便引擎使用自定义参数；即使传入的自定义音色为 `nil`，该行为也会发生。
 - `SetPhontDataFromFile` 只接受扩展名为 `.phont` 的文件；其字节会原样嵌入 `.phontx`。
 - `NewSynthParam` 会将语速限制为 50–300，将音量限制为 0–300。
+- `Generator.GenerateBinaryData` 执行与 `Generate` 相同的合成，但直接返回 WAV 字节；`Generate` 则将其写入 `Param.FilePath`。
 - 一个 `Generator` 拥有一个 wasm 模块实例及其线性内存。`Generate` 由内部锁保护，因此一个 `Generator` 可以被多个 goroutine 共享，但合成会串行执行；如需并行合成，请创建多个 generator。完成后请关闭每个 generator；`GeneratorRuntime` 可以长期存活并创建多个 generator。
 - `RawYAMLFileToPhontx` 和 `RawYAMLBinaryToPhontx` 返回 `*tone.Data`；两者同时设置时 `preset_name` 优先于 `preset_idx`。
 
@@ -565,7 +578,7 @@ toneData := tone.NewData().SetAq10CustomTone(customTone)
    - 打包引擎参数并写入 `.phont` 字节之后；
    - 写入 UTF-8 语音记号文本；
    - 调用 `aq_synthesize`；若返回的错误码非零，则调用 `aq_error_message` 转换为错误；
-   - 从线性内存读回 WAV 字节，通过 `aq_free` 释放模块持有的缓冲区，并写入输出文件。
+   - 从线性内存读回 WAV 字节，通过 `aq_free` 释放模块持有的缓冲区，并在 `Generate` 中写入输出文件；`GenerateBinaryData` 则直接返回这些字节。
 4. 各缓冲区保持 4 字节对齐（`internal/bts.NextOffset`），以便 wasm 侧访问自然对齐的字段。
 
 `synth.PackData` 生成的参数块是一系列小端 `uint32`：
@@ -615,10 +628,10 @@ phontx/
 
 | 包 | 职责 |
 | --- | --- |
-| `pkg/tone` | `Data` 模型、加载/保存、引擎支持检查、YAML 输入转换 |
+| `pkg/tone` | `Data` 模型、加载/保存/复制、引擎支持检查、YAML 输入转换 |
 | `pkg/aqdata` | `AquesVersion`、预设定义、泛型 `PresetList` |
 | `pkg/custom` | `Aq10CustomTone` 与 `Aq10Base` |
-| `pkg/synth` | `GeneratorRuntime`、`Generator`、`Param`、`PackData`、`FreeWavData` |
+| `pkg/synth` | `GeneratorRuntime`、`Generator`（`Generate`、`GenerateBinaryData`、`FreeWavData`）、`Param`、`PackData` |
 | `internal/ui` | 交互提示、预设/自定义音色向导、`ToneToString`、`ShowEngineInfo` |
 | `internal/bts` | 字节比较、空终止字符串读取、偏移对齐 |
 | `internal/python` | `ExecutePython`，测试用它生成期望的字节数据 |
@@ -641,13 +654,12 @@ golint -set_exit_status ./...     # CI 执行的检查
 ## 已知注意事项
 
 - **每个命令都需要 `aq_wasm.wasm`**，不仅是 `synthAudio`，因为 `cmd/main.go` 会在 Cobra 运行前初始化 wazero 运行时。请从包含该模块的目录启动 `phontx`。
-- **不要依赖 `-s`/`-v` 的默认值。** 它们默认为 `-1`，转换为 `uint32` 后变成 `4294967295`，随后被限制为 `300`。除非确实需要最高语速和音量，否则请传入 `-s 100 -v 100`。
+- **使用 Generator 前必须先初始化运行时。** `NewGenerator` 与 `InitializeRuntimeFromBinary` 使用 `InitializeRuntime` 创建的 wazero 运行时；在未初始化的 `GeneratorRuntime` 上调用会因运行时为 nil 而 panic。请先成功初始化，再创建 generator，并仅在初始化成功后关闭资源。
 - **交互输入以空白分隔。** 提示使用 `fmt.Scan`，因此无法输入包含空格的路径；是/否提示必须显式输入 `y` 或 `n`（按 Enter 不会接受显示的默认值）。
 - **没有汉字转换。** `-t` 的文本会原样传给引擎；请提供 AquesTalk 语音记号（假名和语音符号）。本项目不包含 AqKanji2Koe。
 - **`.phont` 导入要求严格。** `SetPhontDataFromFile` 会拒绝除 `.phont` 之外的扩展名（比较区分大小写）。
 - **AquesTalk10 自定义参数需要 `custom` 预设。** 对于内置 AquesTalk10 预设，音高、重音、LMD 和 FSC 会被忽略。
 - **`.phontx` 格式没有版本号。** msgp 会跳过未知键，但对 `tone.Data` 的结构性修改就是格式变更。
-- **YAML 转换的限制。** `toPhontx` 目前总会将 AquesTalk10 预设设为 `custom`，从而覆盖 `aq10_preset`；自定义音色的 YAML 键为 `aq1_custom_tone`；`source_phont_file_path` 会被解析但尚未应用。请用 `readPhontx` 检查转换后的文件。
 - **`toPhontx -d` 为必填。** 帮助文本显示默认值为 `./`，但 CLI 将该参数标记为必填；请显式传入 `-d`。
 
 ## 相关项目
