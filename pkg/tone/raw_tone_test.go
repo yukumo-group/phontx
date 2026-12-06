@@ -15,7 +15,7 @@ func TestYAMLConvertion(t *testing.T) {
 	).SetAq2Preset(
 		aqdata.Aq2AqYukkuri,
 	).SetAq10Preset(
-		aqdata.Aq10Custom,
+		aqdata.Aq10F1,
 	)
 	readData, err := RawYAMLFileToPhontx(
 		"testdata/testdata.yaml",
