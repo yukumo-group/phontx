@@ -98,6 +98,15 @@ func (tone *Data) GetPresetID(
 		return presetIndex, nil
 	case aqdata.AqVer10:
 		if tone.Aq10Preset == nil {
+			if tone.Aq10Preset == nil && tone.Aq10CustomTone != nil {
+				presetIndex, exists := aqdata.Aq10Custom.GetIndex()
+				if !exists {
+					return 0, fmt.Errorf(
+						"cannot find index of custom preset",
+					)
+				}
+				return presetIndex, nil
+			}
 			return 0, errors.New(
 				"the preset is set to nil in aq10 preset field, which is not exxxpected",
 			)
