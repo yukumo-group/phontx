@@ -2,6 +2,7 @@ package tone
 
 import (
 	"errors"
+	"fmt"
 	"os"
 
 	"github.com/tinylib/msgp/msgp"
@@ -43,6 +44,26 @@ func (raw *RawPreset) GetPresetFromRawPreset[T aqdata.PresetLike, PT msgp.RTFor[
 	)
 }
 
+// GetRawPresetFromPreset gets raw preset from preset
+func GetRawPresetFromPreset[T aqdata.PresetLike](
+	presetData T,
+) (*RawPreset, error) {
+	presetName := presetData.ToString()
+	idx, exists := presetData.GetIndex()
+	if !exists {
+		return nil, fmt.Errorf(
+			"preset with name %s does not exist",
+			presetName,
+		)
+	}
+	intIdx := int(idx)
+	result := &RawPreset{
+		PresetIdx:  &intIdx,
+		PresetName: &presetName,
+	}
+	return result, nil
+}
+
 // RawTone defines the raw tone from yaml to phontx
 type RawTone struct {
 	Aq1Preset           *RawPreset             `yaml:"aq1_preset"`
@@ -81,6 +102,27 @@ func NewRawToneFromBinary(
 		&rawData,
 	)
 	return rawData, err
+}
+
+// ExportToYAMLBinary exports raw tone to YAML binary data
+func (raw *RawTone) ExportToYAML() ([]byte, error) {
+	return yaml.Marshal(raw)
+}
+
+// ExportToYAMLFile exports raw tone to yaml file
+func (raw *RawTone) ExportToYAMLFile(
+	filePath string,
+) error {
+	byteData, err := raw.ExportToYAML()
+	if err != nil {
+		return err
+	}
+	err = os.WriteFile(
+		filePath,
+		byteData,
+		0644,
+	)
+	return err
 }
 
 // FromRawToneToPhontx converts raw tone to phontx tone
@@ -157,4 +199,41 @@ func RawYAMLFileToPhontx(
 		return nil, err
 	}
 	return rawTone.FromRawToneToPhontx()
+}
+
+// FromToneToRaw converts tone data to raw data
+func (tone *Data) FromToneToRaw() (*RawTone, error) {
+	result := &RawTone{}
+	if tone.Aq1Preset != nil {
+		rawAq1Preset, err := GetRawPresetFromPreset(
+			*tone.Aq1Preset,
+		)
+		if err != nil {
+			return nil, err
+		}
+		result.Aq1Preset = rawAq1Preset
+	}
+	if tone.Aq2Preset != nil {
+		rawAq2Preset, err := GetRawPresetFromPreset(
+			*tone.Aq2Preset,
+		)
+		if err != nil {
+			return nil, err
+		}
+		result.Aq2Preset = rawAq2Preset
+	}
+	if tone.Aq10Preset != nil {
+		rawAq10Preset, err := GetRawPresetFromPreset(
+			*tone.Aq10Preset,
+		)
+		if err != nil {
+			return nil, err
+		}
+		result.Aq10Preset = rawAq10Preset
+	}
+	if tone.Aq10CustomTone != nil {
+		copiedCustomTone := tone.Aq10CustomTone.Copy()
+		result.Aq10CustomTone = copiedCustomTone
+	}
+	return result, nil
 }

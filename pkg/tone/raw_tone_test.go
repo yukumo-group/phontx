@@ -55,3 +55,33 @@ func TestYAMLConvertion(t *testing.T) {
 		)
 	}
 }
+
+// TestFromToneToYAML tests the converting from tone to yaml
+func TestFromToneToYAML(t *testing.T) {
+	t.Parallel()
+	const testDataFilePath string = "./testdata/testdata.yaml"
+	rawTone, err := NewRawToneFromYAML(
+		testDataFilePath,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	convertedTone, err := rawTone.FromRawToneToPhontx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawToneAgain, err := convertedTone.FromToneToRaw()
+	if err != nil {
+		t.Fatal(err)
+	}
+	convertedAgainTone, err := rawToneAgain.FromRawToneToPhontx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	isConvertedAgainToneSame := convertedTone.Equals(convertedAgainTone)
+	if !isConvertedAgainToneSame {
+		t.Fatal(
+			"the tone is not the same after converted twice",
+		)
+	}
+}
