@@ -105,7 +105,7 @@ func NewRawToneFromBinary(
 }
 
 // ExportToYAMLBinary exports raw tone to YAML binary data
-func (raw *RawTone) ExportToYAML() ([]byte, error) {
+func (raw *RawTone) ExportToYAMLBinary() ([]byte, error) {
 	return yaml.Marshal(raw)
 }
 
@@ -113,7 +113,7 @@ func (raw *RawTone) ExportToYAML() ([]byte, error) {
 func (raw *RawTone) ExportToYAMLFile(
 	filePath string,
 ) error {
-	byteData, err := raw.ExportToYAML()
+	byteData, err := raw.ExportToYAMLBinary()
 	if err != nil {
 		return err
 	}
